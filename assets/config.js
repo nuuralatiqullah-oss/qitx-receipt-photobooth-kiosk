@@ -10,7 +10,7 @@ window.CONFIG = {
      Shown at the bottom of Admin. If this does not match what you
      just deployed, the tablet is running an old copy: tap
      "Force update" there. Bump it with every deploy. ---- */
-  APP_VERSION: "v24",
+  APP_VERSION: "v25",
 
   /* ---- Branding (editable in Admin) ---- */
   BOOTH_NAME: "NUURAL BOOTH",
@@ -31,6 +31,14 @@ window.CONFIG = {
   SUPABASE_ANON_KEY: "sb_publishable__BGdeh4R0ZJDhGAAX84fAg_c43DgV4v",
   PHOTO_BUCKET: "booth-photos",
   FRAME_BUCKET: "booth-frames",
+
+  /* ---- Gallery (gallery.html) ----
+     Every uploaded photo, read back out of the bucket.
+     GALLERY_PIN true puts it behind ADMIN_PIN. Leave it false and
+     anyone with the link can look: for a wedding that is usually
+     the point, since the bucket is public either way. */
+  GALLERY_PIN: false,
+  GALLERY_SLIDE_MS: 5000,    // milliseconds each photo holds in slideshow mode
 
   /* ---- Printer ----
      Both the Citizen CT-S310II and the Gainscha/Gprinter GA-C180I

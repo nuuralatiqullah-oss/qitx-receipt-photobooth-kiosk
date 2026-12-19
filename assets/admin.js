@@ -864,6 +864,7 @@
 
     $("btnSave").onclick = save;
     $("btnKiosk").onclick = () => { location.href = "index.html"; };
+    $("btnGallery").onclick = () => { location.href = "gallery.html"; };
     $("btnAddTpl").onclick = addPlainLayout;
     $("u_file").onchange = function () { inspectTemplate(this.files[0]); };
     $("btnAddTemplate").onclick = addTemplate;

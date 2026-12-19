@@ -242,6 +242,43 @@ Templates are stored on the tablet, so they work offline.
 
 ---
 
+## Gallery
+
+`gallery.html` — every photo the booth has uploaded, newest first.
+**Admin → Gallery**, or go straight to `.../gallery.html`.
+
+It reads the storage bucket, not the `prints` table. The table's RLS lets
+the kiosk insert and nobody else select, so the publishable key can't read
+it; the bucket is already public, because that is what makes the guests'
+QR links open. So no SQL to run and no secret key anywhere — if uploads
+work, the gallery works.
+
+A card is one guest session, not one file. The three copies of a session
+(colour, black & white, animated) fold into a single card showing the
+colour strip, with a **GIF** badge when there's an animation. Open it to
+switch between the three, download, share or copy the link. Arrow keys and
+swipe move between sessions.
+
+Day chips across the top come from the bucket's folders — the booth writes
+one folder per date. It opens on the newest day so a busy event doesn't
+load a thousand files; **All days** pulls in the rest.
+
+**Slideshow** fills the screen and cycles the strips, five seconds each.
+Useful on a TV at the reception.
+
+| Setting | For |
+|---|---|
+| `GALLERY_PIN` | `true` puts the page behind `ADMIN_PIN`. Default `false`. |
+| `GALLERY_SLIDE_MS` | How long each photo holds in slideshow mode. |
+
+**Who can see it.** Anyone with the link, by default — the bucket is public
+either way, so this changes how easy the photos are to find, not whether
+they're reachable. For a wedding that's usually what you want: send guests
+one link instead of thirty QR codes. If you'd rather it stay yours, set
+`GALLERY_PIN: true`.
+
+---
+
 ## Admin
 
 Tap **Admin** on the welcome screen. Default PIN is `1234`; change it on
@@ -453,6 +490,7 @@ properly, uninstall from the home screen and add it again.
 ```
 index.html               booth screens + styling
 admin.html               settings, layouts, photos
+gallery.html             every uploaded photo, read back from the bucket
 sw.js                    network-first cache + installability
 manifest.webmanifest     install metadata
 supabase-setup.sql       tables, RLS, storage buckets
@@ -465,6 +503,7 @@ assets/animate.js        GIF encoding
 assets/printer.js        WebUSB + ESC/POS raster and cut
 assets/app.js            kiosk flow
 assets/admin.js          admin page
+assets/gallery.js        gallery: lists the bucket, groups each session
 assets/remote.js         remote shutter input
 assets/press.css         the two vendored faces
 

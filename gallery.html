@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Photobooth Gallery</title>
+<link rel="icon" href="assets/icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1a1626;
+  --ink-soft:#6b6480;
+  --paper:#ffffff;
+  --wash:#f6f3ff;
+  --mango:#ffb703;
+  --punch:#ff4d6d;
+  --jade:#06d6a0;
+  --sky:#3a86ff;
+  --line:#e7e2f5;
+  --r:22px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{
+  background:var(--wash);
+  color:var(--ink);
+  font-family:Outfit,'Segoe UI',system-ui,-apple-system,sans-serif;
+  min-height:100svh;
+}
+
+/* ---------- backdrop ---------- */
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.bg::before{
+  content:"";position:absolute;inset:0;
+  background-image:radial-gradient(var(--line) 1.1px, transparent 1.1px);
+  background-size:17px 17px;opacity:.6;
+}
+.blob{position:absolute;border-radius:50%;filter:blur(52px);opacity:.26}
+.blob.a{width:48vmin;height:48vmin;background:var(--mango);top:-18vmin;left:-14vmin}
+.blob.b{width:42vmin;height:42vmin;background:var(--sky);bottom:-16vmin;right:-12vmin}
+.blob.c{width:34vmin;height:34vmin;background:var(--punch);top:42%;right:-18vmin;opacity:.18}
+
+/* ---------- header ---------- */
+header{
+  position:sticky;top:0;z-index:5;
+  background:rgba(255,255,255,.82);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+  padding:14px 18px 10px;
+  padding-top:max(14px,env(safe-area-inset-top));
+}
+.bar{display:flex;align-items:center;gap:12px;max-width:1180px;margin:0 auto}
+.brand{min-width:0;flex:1}
+.brand h1{
+  font-family:Fredoka,Outfit,sans-serif;font-weight:600;
+  font-size:clamp(18px,4.2vw,26px);margin:0;line-height:1.15;
+  overflow-wrap:anywhere;
+}
+.brand p{margin:2px 0 0;color:var(--ink-soft);font-size:13px}
+.acts{display:flex;gap:8px;flex:0 0 auto}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{
+  border:1px solid var(--line);background:#fff;border-radius:999px;
+  padding:9px 15px;font-weight:600;font-size:14px;
+  display:inline-flex;align-items:center;gap:7px;
+  transition:transform .12s ease, box-shadow .12s ease;
+}
+.btn:hover{box-shadow:0 4px 14px rgba(26,22,38,.09)}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.ghost{background:transparent}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.icon{width:17px;height:17px;flex:0 0 auto}
+
+/* ---------- day chips ---------- */
+.days{
+  display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;
+  max-width:1180px;margin:10px auto 0;padding-bottom:2px;
+}
+.days::-webkit-scrollbar{display:none}
+.chip{
+  border:1px solid var(--line);background:#fff;border-radius:999px;
+  padding:7px 14px;font-size:13.5px;font-weight:600;white-space:nowrap;
+  color:var(--ink-soft);
+}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip .n{opacity:.6;font-weight:500;margin-left:5px}
+
+/* ---------- grid ---------- */
+main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:18px}
+.grid{columns:2;column-gap:14px}
+@media(min-width:620px){.grid{columns:3}}
+@media(min-width:900px){.grid{columns:4}}
+@media(min-width:1150px){.grid{columns:5}}
+.card{
+  break-inside:avoid;margin:0 0 14px;position:relative;
+  border-radius:16px;overflow:hidden;background:#fff;
+  box-shadow:0 2px 10px rgba(26,22,38,.07);
+  border:1px solid var(--line);
+  display:block;width:100%;padding:0;text-align:left;
+}
+.card img{display:block;width:100%;height:auto;background:var(--wash)}
+.card .meta{
+  position:absolute;left:0;right:0;bottom:0;
+  padding:22px 10px 8px;
+  background:linear-gradient(to top,rgba(26,22,38,.72),transparent);
+  color:#fff;font-size:12px;font-weight:600;letter-spacing:.2px;
+  display:flex;align-items:center;gap:6px;
+  opacity:.92;
+}
+.tag{
+  position:absolute;top:8px;right:8px;
+  background:rgba(26,22,38,.72);color:#fff;
+  border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;
+  letter-spacing:.4px;
+}
+
+/* ---------- states ---------- */
+.note{
+  text-align:center;color:var(--ink-soft);
+  padding:52px 20px;font-size:15px;line-height:1.6;
+}
+.note strong{display:block;color:var(--ink);font-size:17px;margin-bottom:6px;
+  font-family:Fredoka,Outfit,sans-serif;font-weight:600}
+.note code{background:#fff;border:1px solid var(--line);border-radius:7px;
+  padding:1px 6px;font-size:13px}
+.spin{
+  width:26px;height:26px;margin:0 auto 14px;
+  border:3px solid var(--line);border-top-color:var(--ink);
+  border-radius:50%;animation:sp .8s linear infinite;
+}
+@keyframes sp{to{transform:rotate(360deg)}}
+.skel{
+  break-inside:avoid;margin:0 0 14px;border-radius:16px;
+  background:linear-gradient(100deg,#eee9fa 30%,#f7f4ff 50%,#eee9fa 70%);
+  background-size:220% 100%;animation:sh 1.3s linear infinite;
+}
+@keyframes sh{to{background-position:-220% 0}}
+.more{display:flex;justify-content:center;padding:4px 0 28px}
+
+/* ---------- lightbox ---------- */
+.lb{
+  position:fixed;inset:0;z-index:20;background:rgba(14,12,22,.985);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  display:flex;flex-direction:column;
+}
+.lb[hidden]{display:none}
+.lb .stage{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  padding:14px;min-height:0;position:relative;
+}
+.lb img{max-width:100%;max-height:100%;border-radius:10px;
+  box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.lb .nav{
+  position:absolute;top:50%;transform:translateY(-50%);
+  width:46px;height:46px;border-radius:50%;border:0;
+  background:rgba(255,255,255,.14);color:#fff;
+  display:grid;place-items:center;
+}
+.lb .nav:active{background:rgba(255,255,255,.28)}
+.lb .nav.prev{left:10px}
+.lb .nav.next{right:10px}
+.lb .nav[disabled]{opacity:.25;pointer-events:none}
+.lbtop{
+  display:flex;align-items:center;gap:10px;padding:12px 14px;
+  padding-top:max(12px,env(safe-area-inset-top));color:#fff;
+}
+.lbtop .when{flex:1;font-size:14px;font-weight:600;opacity:.85}
+.lbbar{
+  display:flex;gap:9px;justify-content:center;flex-wrap:wrap;
+  padding:12px 14px;padding-bottom:max(14px,env(safe-area-inset-bottom));
+}
+.lbbar .btn{background:rgba(255,255,255,.12);border-color:transparent;color:#fff}
+.lbbar .btn.on{background:#fff;color:var(--ink)}
+.round{
+  width:40px;height:40px;border-radius:50%;border:0;flex:0 0 auto;
+  background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;
+}
+.round:active{background:rgba(255,255,255,.3)}
+
+/* ---------- slideshow ---------- */
+.ss{position:fixed;inset:0;z-index:30;background:#0e0c16;display:grid;place-items:center}
+.ss[hidden]{display:none}
+.ss img{
+  max-width:92vw;max-height:88svh;border-radius:12px;
+  box-shadow:0 24px 70px rgba(0,0,0,.6);
+  opacity:0;transition:opacity .6s ease;
+}
+.ss img.in{opacity:1}
+.ss .x{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px}
+.ss .cap{
+  position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));
+  text-align:center;color:rgba(255,255,255,.5);font-size:13px;font-weight:600;
+}
+
+/* ---------- pin gate ---------- */
+.gate{
+  position:fixed;inset:0;z-index:40;background:var(--wash);
+  display:grid;place-items:center;padding:24px;
+}
+.gate[hidden]{display:none}
+.gate .box{
+  background:#fff;border:1px solid var(--line);border-radius:var(--r);
+  padding:28px 24px;width:min(340px,100%);text-align:center;
+  box-shadow:0 10px 40px rgba(26,22,38,.1);
+}
+.gate h2{font-family:Fredoka,Outfit,sans-serif;font-weight:600;margin:0 0 4px;font-size:21px}
+.gate p{margin:0 0 18px;color:var(--ink-soft);font-size:14px}
+.gate input{
+  font:inherit;width:100%;text-align:center;letter-spacing:8px;font-size:22px;
+  padding:12px;border:1px solid var(--line);border-radius:14px;margin-bottom:12px;
+  background:var(--wash);
+}
+.gate input:focus{outline:2px solid var(--sky);outline-offset:1px}
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(16px);
+  background:var(--ink);color:#fff;border-radius:999px;padding:11px 20px;
+  font-size:14px;font-weight:600;z-index:50;opacity:0;pointer-events:none;
+  transition:opacity .2s ease, transform .2s ease;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<div class="bg"><div class="blob a"></div><div class="blob b"></div><div class="blob c"></div></div>
+
+<header>
+  <div class="bar">
+    <div class="brand">
+      <h1 id="title">Photobooth</h1>
+      <p id="sub">Loading the gallery…</p>
+    </div>
+    <div class="acts">
+      <button class="btn ghost" id="btnRefresh" title="Refresh">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+      </button>
+      <button class="btn primary" id="btnSlides">
+        <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>
+        <span>Slideshow</span>
+      </button>
+    </div>
+  </div>
+  <nav class="days" id="days"></nav>
+</header>
+
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="more" id="more"></div>
+  <div class="note" id="note" hidden></div>
+</main>
+
+<div class="lb" id="lb" hidden>
+  <div class="lbtop">
+    <span class="when" id="lbWhen"></span>
+    <button class="round" id="lbClose" title="Close">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="stage">
+    <button class="nav prev" id="lbPrev" title="Previous">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <img id="lbImg" alt="">
+    <button class="nav next" id="lbNext" title="Next">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+  </div>
+  <div class="lbbar" id="lbBar"></div>
+</div>
+
+<div class="ss" id="ss" hidden>
+  <button class="round x" id="ssClose" title="Close">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <img id="ssImg" alt="">
+  <div class="cap" id="ssCap"></div>
+</div>
+
+<div class="gate" id="gate" hidden>
+  <div class="box">
+    <h2>Gallery</h2>
+    <p>Enter the PIN to see the photos.</p>
+    <input id="gatePin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="••••">
+    <button class="btn primary" id="gateGo" style="width:100%;justify-content:center">Open</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="assets/config.js"></script>
+<script src="assets/settings.js"></script>
+<script src="assets/vendor/supabase.min.js"></script>
+<script src="assets/gallery.js"></script>
+</body>
+</html>
