@@ -40,6 +40,8 @@
   let openKind = "color";
   let slideTimer = null, slideAt = 0;
   let loadToken = 0;        // guards against a slow load landing after a newer one
+  let user = null;          // the signed-in Supabase user, or null
+  let cancelZip = false;
 
   /* ---------------- plumbing ---------------- */
 
@@ -52,7 +54,10 @@
       .replace(/\/+$/, "");
     if (!url || !CFG.SUPABASE_ANON_KEY || !window.supabase) return null;
     return window.supabase.createClient(url, CFG.SUPABASE_ANON_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+      /* Unlike the kiosk, this page wants a session that survives a
+         reload — signing in again on every visit to delete one photo
+         would be miserable. Sign out from the account button. */
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
     });
   }
 
@@ -128,7 +133,11 @@
         it = { stem: stem, day: day, at: f.created_at || null, files: {} };
         by.set(stem, it);
       }
-      it.files[kind] = { path: day + "/" + f.name, name: f.name };
+      it.files[kind] = {
+        path: day + "/" + f.name,
+        name: f.name,
+        size: (f.metadata && f.metadata.size) || 0
+      };
       if (!it.at && f.created_at) it.at = f.created_at;
     });
     return Array.from(by.values()).sort((a, b) => (a.stem < b.stem ? 1 : -1));
@@ -282,7 +291,8 @@
                   KIND_LABEL[k] + "</button>").join("") +
       '<button class="btn" data-act="download">Download</button>' +
       (navigator.share ? '<button class="btn" data-act="share">Share</button>' : "") +
-      '<button class="btn" data-act="copy">Copy link</button>';
+      '<button class="btn" data-act="copy">Copy link</button>' +
+      (user ? '<button class="btn danger" data-act="delete">Delete</button>' : "");
 
     $("lb").hidden = false;
     document.body.style.overflow = "hidden";
@@ -370,6 +380,257 @@
     if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) {} }
   }
 
+  /* ---------------- sheets ---------------- */
+
+  function sheet(html) {
+    $("sheetBox").innerHTML = html;
+    $("sheet").hidden = false;
+  }
+  function shut() {
+    $("sheet").hidden = true;
+    $("sheetBox").innerHTML = "";
+  }
+
+  function bytes(n) {
+    if (!n) return "—";
+    const u = ["B", "KB", "MB", "GB"];
+    let i = 0;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return (n >= 10 || i === 0 ? Math.round(n) : n.toFixed(1)) + " " + u[i];
+  }
+
+  function slug(s) {
+    return String(s || "photobooth").toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "photobooth";
+  }
+
+  /* ---------------- signing in ---------------- */
+
+  /* Viewing needs no account — the bucket is public. Deleting does,
+     and it has to be a real Supabase session rather than a PIN in the
+     page: the publishable key is in a public repo, so a delete policy
+     written for the anon role would let anybody empty the bucket. */
+  async function authInit() {
+    try {
+      const { data } = await sb.auth.getSession();
+      user = (data && data.session && data.session.user) || null;
+    } catch (e) { user = null; }
+    paintAccount();
+    try {
+      sb.auth.onAuthStateChange(function (_evt, session) {
+        user = (session && session.user) || null;
+        paintAccount();
+        if (openAt >= 0) openLb(openAt, openKind);   // Delete appears or goes
+      });
+    } catch (e) {}
+  }
+
+  function paintAccount() {
+    const b = $("btnAccount");
+    b.classList.toggle("primary", !!user);
+    b.title = user ? ("Signed in as " + user.email) : "Sign in to delete photos";
+  }
+
+  function openAccount() {
+    if (user) {
+      sheet('<h3>Signed in</h3>' +
+            '<p>' + esc(user.email || "") + '</p>' +
+            '<p class="muted">You can delete photos while signed in. Anyone using ' +
+            'this browser can too, so sign out when you hand it over.</p>' +
+            '<div class="acts2">' +
+            '<button class="btn" data-act="shut">Close</button>' +
+            '<button class="btn primary" data-act="signout">Sign out</button></div>');
+      return;
+    }
+    sheet('<h3>Sign in</h3>' +
+          '<p>Only needed to delete photos. Use the Supabase account you made ' +
+          'for this project.</p>' +
+          '<input class="field" id="amail" type="email" autocomplete="username" placeholder="Email">' +
+          '<input class="field" id="apass" type="password" autocomplete="current-password" placeholder="Password">' +
+          '<div class="acts2">' +
+          '<button class="btn" data-act="shut">Cancel</button>' +
+          '<button class="btn primary" data-act="signin">Sign in</button></div>');
+    setTimeout(() => $("amail") && $("amail").focus(), 60);
+  }
+
+  async function signIn() {
+    const email = ($("amail") || {}).value || "";
+    const password = ($("apass") || {}).value || "";
+    if (!email || !password) { toast("Email and password, please"); return; }
+    const { error } = await sb.auth.signInWithPassword({ email: email, password: password });
+    if (error) { toast(/invalid/i.test(error.message) ? "Wrong email or password" : error.message); return; }
+    shut();
+    toast("Signed in");
+  }
+
+  async function signOut() {
+    try { await sb.auth.signOut(); } catch (e) {}
+    shut();
+    toast("Signed out");
+  }
+
+  /* ---------------- download a whole day ---------------- */
+
+  function openDownload() {
+    if (!items.length) { toast("Nothing to download yet"); return; }
+
+    const tally = {};
+    KIND_ORDER.forEach(k => { tally[k] = { n: 0, b: 0 }; });
+    items.forEach(it => KIND_ORDER.forEach(function (k) {
+      const f = it.files[k];
+      if (f) { tally[k].n++; tally[k].b += f.size || 0; }
+    }));
+    const present = KIND_ORDER.filter(k => tally[k].n);
+
+    const rows = present.map((k, i) =>
+      '<label class="row' + (i === 0 ? " first" : "") + '">' +
+      '<input type="checkbox" data-kind="' + k + '" checked>' +
+      '<span class="grow"><b>' + KIND_LABEL[k] + '</b><br>' +
+      '<span class="muted">' + tally[k].n + " files · " + bytes(tally[k].b) + "</span></span>" +
+      "</label>").join("");
+
+    sheet('<h3>Download ' + (activeDay ? dayLabel(activeDay) : "everything loaded") + "</h3>" +
+          '<p>One zip, straight from the bucket. Leave the tab open while it packs.</p>' +
+          rows +
+          '<p class="muted" id="dlTotal" style="margin:14px 0 0"></p>' +
+          '<div class="acts2">' +
+          '<button class="btn" data-act="shut">Cancel</button>' +
+          '<button class="btn primary" data-act="zip">Download</button></div>');
+
+    const retotal = function () {
+      /* The sheet is reused for sign-in and delete, so this can still
+         be called after its content has been swapped out. */
+      if (!$("dlTotal")) return;
+      let nn = 0, bb = 0;
+      Array.prototype.forEach.call($("sheetBox").querySelectorAll("input[data-kind]"), function (c) {
+        if (c.checked) { nn += tally[c.dataset.kind].n; bb += tally[c.dataset.kind].b; }
+      });
+      $("dlTotal").innerHTML = nn
+        ? nn + " files · about " + bytes(bb) +
+          (bb > 1.2 * 1024 * 1024 * 1024
+            ? '<br><span style="color:var(--punch);font-weight:600">That is a lot for a tablet to hold. ' +
+              "A laptop will cope better.</span>" : "")
+        : "Nothing selected.";
+    };
+    retotal();
+    Array.prototype.forEach.call($("sheetBox").querySelectorAll("input[data-kind]"),
+      c => c.addEventListener("change", retotal));
+  }
+
+  async function runZip() {
+    const kinds = [];
+    Array.prototype.forEach.call($("sheetBox").querySelectorAll("input[data-kind]"), function (c) {
+      if (c.checked) kinds.push(c.dataset.kind);
+    });
+    if (!kinds.length) { toast("Pick at least one kind"); return; }
+
+    const picks = [];
+    items.forEach(it => kinds.forEach(function (k) {
+      const f = it.files[k];
+      if (f) picks.push({ path: f.path, when: it.at ? new Date(it.at) : null });
+    }));
+
+    cancelZip = false;
+    sheet('<h3>Packing…</h3>' +
+          '<p class="muted" id="zpWhat">Fetching photo 1 of ' + picks.length + "</p>" +
+          '<div class="prog"><i id="zpBar"></i></div>' +
+          '<div class="acts2"><button class="btn" data-act="cancelzip">Cancel</button></div>');
+
+    const z = new window.Zip();
+    let failed = 0;
+
+    for (let i = 0; i < picks.length; i++) {
+      if (cancelZip) { shut(); toast("Download cancelled"); return; }
+      const p = picks[i];
+      try {
+        const res = await fetch(publicUrl(p.path), { cache: "no-store" });
+        if (!res.ok) throw new Error(res.status);
+        z.add(p.path, await res.arrayBuffer(), p.when);
+      } catch (e) {
+        failed++;
+      }
+      const el = $("zpBar");
+      if (!el) return;                       // the sheet went away under us
+      el.style.width = Math.round(((i + 1) / picks.length) * 100) + "%";
+      $("zpWhat").textContent = "Fetching photo " + Math.min(i + 2, picks.length) +
+                                " of " + picks.length;
+    }
+
+    if (!z.count()) { shut(); toast("Nothing could be fetched"); return; }
+
+    $("zpWhat").textContent = "Writing the zip…";
+    let blob;
+    try { blob = z.finish(); }
+    catch (e) { shut(); toast("Too big for one zip — pick fewer kinds"); return; }
+
+    const name = slug(CFG.EVENT_NAME) + "-" + (activeDay || "all-days") + ".zip";
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+
+    shut();
+    toast(failed ? (z.count() + " saved · " + failed + " failed") : z.count() + " photos saved");
+  }
+
+  /* ---------------- deleting ---------------- */
+
+  function openDelete() {
+    const it = items[openAt];
+    if (!it) return;
+    const files = KIND_ORDER.filter(k => it.files[k]);
+    sheet("<h3>Delete this one?</h3>" +
+          "<p>" + dayLabel(it.day) + " · " + timeLabel(it) + " — " +
+          files.length + (files.length === 1 ? " file" : " files") + " (" +
+          files.map(k => KIND_LABEL[k].toLowerCase()).join(", ") + ").</p>" +
+          '<p class="warn">This removes them from Supabase for good. ' +
+          "Any QR code a guest already scanned stops working.</p>" +
+          '<div class="acts2">' +
+          '<button class="btn" data-act="shut">Keep it</button>' +
+          '<button class="btn danger" data-act="reallydelete">Delete</button></div>');
+  }
+
+  async function doDelete() {
+    const i = openAt;
+    const it = items[i];
+    if (!it) return;
+    const paths = KIND_ORDER.filter(k => it.files[k]).map(k => it.files[k].path);
+
+    shut();
+    toast("Deleting…");
+
+    const { data, error } = await sb.storage.from(BUCKET).remove(paths);
+    if (error) { toast("Couldn't delete: " + shortReason(error)); return; }
+
+    /* Storage answers 200 with an empty list when the policy simply
+       matched nothing, so a silent no-op looks exactly like success
+       unless you check what came back. */
+    if (Array.isArray(data) && data.length === 0) {
+      toast(user ? "Nothing was deleted — the delete policy is missing"
+                 : "Sign in first to delete");
+      return;
+    }
+
+    /* The booth's row points at the colour copy. Best effort: a row
+       left behind is untidy, not broken. */
+    const col = it.files.color;
+    if (col) {
+      try { await sb.from("prints").delete().eq("storage_path", col.path); } catch (e) {}
+    }
+
+    items.splice(i, 1);
+    if (!items.length) { closeLb(); paint(); toast("Deleted"); return; }
+    paint();
+    openLb(Math.min(i, items.length - 1), openKind);
+    toast("Deleted");
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, c =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+
   /* ---------------- wiring ---------------- */
 
   function wire() {
@@ -388,6 +649,25 @@
 
     $("btnRefresh").addEventListener("click", boot);
     $("btnSlides").addEventListener("click", startSlides);
+    $("btnAccount").addEventListener("click", openAccount);
+    $("btnDownload").addEventListener("click", openDownload);
+
+    $("sheet").addEventListener("click", function (e) {
+      if (e.target.id === "sheet") { cancelZip = true; shut(); return; }
+      const b = e.target.closest("button[data-act]");
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === "shut") shut();
+      if (act === "signin") signIn();
+      if (act === "signout") signOut();
+      if (act === "zip") runZip();
+      if (act === "cancelzip") { cancelZip = true; }
+      if (act === "reallydelete") doDelete();
+    });
+
+    $("sheet").addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && $("apass")) signIn();
+    });
     $("ssClose").addEventListener("click", stopSlides);
     $("ss").addEventListener("click", function (e) { if (e.target.id === "ss") stopSlides(); });
 
@@ -414,6 +694,7 @@
       }
       if (b.dataset.act === "share") shareOpen();
       if (b.dataset.act === "copy") copyOpen();
+      if (b.dataset.act === "delete") openDelete();
     });
 
     document.addEventListener("keydown", function (e) {
@@ -450,6 +731,8 @@
            "<code>assets/config.js</code>, then reload.");
       return;
     }
+
+    await authInit();
 
     sub("Loading…");
     $("grid").innerHTML = skeletons();

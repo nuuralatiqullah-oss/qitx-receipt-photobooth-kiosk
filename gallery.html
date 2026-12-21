@@ -216,6 +216,40 @@ main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:18px}
   background:var(--wash);
 }
 .gate input:focus{outline:2px solid var(--sky);outline-offset:1px}
+/* ---------- sheets (sign in, download, delete) ---------- */
+.sheet{
+  position:fixed;inset:0;z-index:35;background:rgba(18,15,28,.55);
+  backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+  display:grid;place-items:center;padding:20px;
+}
+.sheet[hidden]{display:none}
+.sheetbox{
+  background:#fff;border-radius:var(--r);padding:24px;
+  width:min(420px,100%);max-height:86svh;overflow:auto;
+  box-shadow:0 20px 60px rgba(26,22,38,.28);
+}
+.sheetbox h3{
+  font-family:Fredoka,Outfit,sans-serif;font-weight:600;
+  margin:0 0 6px;font-size:20px;
+}
+.sheetbox p{margin:0 0 16px;color:var(--ink-soft);font-size:14px;line-height:1.5}
+.sheetbox p.warn{color:var(--punch);font-weight:600}
+.row{display:flex;align-items:center;gap:11px;padding:11px 0;border-top:1px solid var(--line)}
+.row.first{border-top:0}
+label.row{cursor:pointer}
+.row input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);flex:0 0 auto}
+.grow{flex:1;min-width:0}
+.muted{color:var(--ink-soft);font-size:13px}
+.field{
+  width:100%;font:inherit;padding:11px 13px;margin-bottom:10px;
+  border:1px solid var(--line);border-radius:13px;background:var(--wash);
+}
+.field:focus{outline:2px solid var(--sky);outline-offset:1px}
+.acts2{display:flex;gap:9px;margin-top:18px}
+.acts2 .btn{flex:1;justify-content:center}
+.btn.danger{background:var(--punch);border-color:var(--punch);color:#fff}
+.prog{height:7px;background:var(--line);border-radius:99px;overflow:hidden;margin:16px 0 8px}
+.prog i{display:block;height:100%;background:var(--ink);width:0;transition:width .25s ease}
 .toast{
   position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(16px);
   background:var(--ink);color:#fff;border-radius:999px;padding:11px 20px;
@@ -236,6 +270,12 @@ main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:18px}
       <p id="sub">Loading the gallery…</p>
     </div>
     <div class="acts">
+      <button class="btn ghost" id="btnAccount" title="Sign in">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+      </button>
+      <button class="btn ghost" id="btnDownload" title="Download this day">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+      </button>
       <button class="btn ghost" id="btnRefresh" title="Refresh">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
       </button>
@@ -290,11 +330,14 @@ main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:18px}
   </div>
 </div>
 
+<div class="sheet" id="sheet" hidden><div class="sheetbox" id="sheetBox"></div></div>
+
 <div class="toast" id="toast"></div>
 
 <script src="assets/config.js"></script>
 <script src="assets/settings.js"></script>
 <script src="assets/vendor/supabase.min.js"></script>
+<script src="assets/zip.js"></script>
 <script src="assets/gallery.js"></script>
 </body>
 </html>

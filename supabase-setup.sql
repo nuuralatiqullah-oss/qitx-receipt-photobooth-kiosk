@@ -84,3 +84,33 @@ create policy "anon reads booth photos"
   on storage.objects for select
   to anon
   using (bucket_id in ('booth-photos', 'booth-frames'));
+
+-- ---------- deleting from the gallery ----------
+-- Deleting is for you, signed in, and never for anon. The publishable
+-- key lives in config.js in a public repo, so a delete policy written
+-- for the anon role would let anyone who finds the repo empty the
+-- bucket. Make yourself a user under Authentication -> Users, then sign
+-- in from the gallery's account button.
+drop policy if exists "owner deletes booth photos" on storage.objects;
+create policy "owner deletes booth photos"
+  on storage.objects for delete
+  to authenticated
+  using (bucket_id = 'booth-photos');
+
+-- Signing in swaps the anon role for authenticated, and the read policy
+-- above is written `to anon` — so without this the gallery would stop
+-- listing the moment you signed in.
+drop policy if exists "owner reads booth photos" on storage.objects;
+create policy "owner reads booth photos"
+  on storage.objects for select
+  to authenticated
+  using (bucket_id in ('booth-photos', 'booth-frames'));
+
+-- The booth writes a prints row per sheet pointing at the colour copy.
+-- Deleting a photo clears its row too, so the table doesn't fill with
+-- entries whose files are gone.
+drop policy if exists "owner deletes prints" on public.prints;
+create policy "owner deletes prints"
+  on public.prints for delete
+  to authenticated
+  using (true);

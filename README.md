@@ -266,6 +266,44 @@ load a thousand files; **All days** pulls in the rest.
 **Slideshow** fills the screen and cycles the strips, five seconds each.
 Useful on a TV at the reception.
 
+### Downloading a whole day
+
+The download button in the header zips the day you're looking at. Tick
+which copies you want — colour, black & white, animated — and it shows
+the file count and size before you commit. Names inside the zip keep the
+booth's own paths, so `2026-12-12/190243-k3x9-color.jpg` lands in a
+`2026-12-12` folder.
+
+Nothing is compressed: JPEG and GIF already are, and storing them costs
+no CPU. Each photo goes into the archive as it arrives rather than piling
+up in memory, so a tablet can manage a few hundred — but past a gigabyte
+or so the page warns you, and a laptop is the better tool.
+
+### Deleting
+
+Open a photo and, **once you're signed in**, there's a Delete button. It
+removes all of that session's copies and its `prints` row, and it cannot
+be undone — a QR code a guest already scanned stops working.
+
+Signing in means a real Supabase account, not the booth's PIN. The
+publishable key sits in `config.js` in a public repo, so a delete policy
+written for the anon role would let anyone who finds the repo empty your
+bucket. Instead:
+
+1. **Authentication → Users → Add user** in the Supabase dashboard. Give
+   it an email and password and confirm it.
+2. Re-run `supabase-setup.sql` — the bottom of the file now adds delete
+   policies for the `authenticated` role, plus a read policy it needs
+   (signing in swaps the `anon` role for `authenticated`, and the
+   original read policy only covered `anon`).
+3. Tap the person icon in the gallery and sign in.
+
+The session persists across reloads, so sign out when you hand the tablet
+to someone else. If a delete quietly does nothing and the page says the
+policy is missing, step 2 hasn't run — storage answers `200` with an
+empty list when a policy matches nothing, which looks like success unless
+you check.
+
 | Setting | For |
 |---|---|
 | `GALLERY_PIN` | `true` puts the page behind `ADMIN_PIN`. Default `false`. |
@@ -504,6 +542,7 @@ assets/printer.js        WebUSB + ESC/POS raster and cut
 assets/app.js            kiosk flow
 assets/admin.js          admin page
 assets/gallery.js        gallery: lists the bucket, groups each session
+assets/zip.js            store-only zip writer for the day download
 assets/remote.js         remote shutter input
 assets/press.css         the two vendored faces
 

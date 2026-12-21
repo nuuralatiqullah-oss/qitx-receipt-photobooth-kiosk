@@ -14,7 +14,7 @@
    versioned, never change under the same URL, and should not
    cost a round trip at every event.
    ============================================================ */
-const VERSION = "v25";
+const VERSION = "v26";
 const CACHE = "kiosk-" + VERSION;
 const NET_TIMEOUT = 3000;
 
@@ -33,6 +33,7 @@ const SHELL = [
   "./assets/app.js",
   "./assets/admin.js",
   "./assets/gallery.js",
+  "./assets/zip.js",
   "./assets/vendor/supabase.min.js",
   "./assets/vendor/qrcode.min.js",
   "./assets/vendor/gifenc.min.js",
